@@ -2,10 +2,10 @@
 
 Live gold price in AED (per gram, 10 g, tola or ounce, in 24K/22K/21K/18K), a calibrated outlook for how far gold could move, real price history, a personal holdings tracker and price alerts.
 
-**Live site: https://hasnainqaiyumi.github.io/Gold-price-tracker/**
+**Gold now lives inside Invest: https://investico-terminal.vercel.app/invest/#/gold.** This site redirects there; this repository keeps publishing the data the Gold tab reads (`data/market.json`, `data/brief.json`, `data/diary.json`) and sends the price alert emails.
 
 ## How it works
-- Live spot: gold-api.com XAU/USD every 8 s, cross-checked against the PAXG gold token (Coinbase). Stale or missing data is flagged, never faked.
+- Live spot: gold-api.com XAU/USD; daily history: COMEX gold futures (GC=F) from Yahoo, scaled to spot. No crypto sources. Stale or missing data is flagged, never faked.
 - Outlook: probability ranges from 60-day volatility, calibrated by a walk-forward back-test on real gold closes (the test fails if calibration drifts).
 - Holdings and alerts are stored only in your browser.
 

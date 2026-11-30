@@ -105,42 +105,6 @@ export interface FetchCandlesOptions {
   fetchImpl?: typeof fetch;
 }
 
-/**
- * ~900 days of PAXG-USD daily candles from Coinbase (3 pages of 300, fetched in parallel).
- * If an older page fails we keep the contiguous newer pages (no holes in the middle);
- * if the newest page fails, or too little data survives validation, this throws.
- */
-export async function fetchPaxgCandles(opts: FetchCandlesOptions = {}): Promise<Candle[]> {
-  const now = opts.now ?? Date.now();
-  const timeoutMs = opts.timeoutMs ?? 10_000;
-  const fetchImpl = opts.fetchImpl ?? fetch;
-  const windows = pageWindows(now);
-  const settled = await Promise.allSettled(
-    windows.map(({ start, end }) =>
-      getJson(
-        `https://api.exchange.coinbase.com/products/PAXG-USD/candles?granularity=86400&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
-        timeoutMs,
-        fetchImpl
-      )
-    )
-  );
-  const ok: unknown[] = [];
-  for (const s of settled) {
-    if (s.status !== 'fulfilled' || !Array.isArray(s.value)) break; // keep only the contiguous newest pages
-    ok.push(s.value);
-  }
-  if (ok.length === 0) {
-    const first = settled[0];
-    throw new Error(`PAXG candles unavailable${first.status === 'rejected' ? `: ${String((first.reason as Error)?.message ?? first.reason)}` : ''}`);
-  }
-  const candles = parseCoinbaseCandles(...ok.reverse()); // oldest-first so the newest page wins on overlap
-  if (candles.length < MIN_CANDLES) throw new Error('not enough candle history');
-  return candles;
-}
-
-/* ------------------------------------------------------------------ pure helpers */
-
-/** Multiply prices by k (e.g. spot / PAXG to remove the token's premium). Volume unchanged. */
 export function scaleCandles(candles: Candle[], k: number): Candle[] {
   if (!finite(k) || k <= 0) return candles.map((c) => ({ ...c }));
   return candles.map((c) => ({ ...c, open: c.open * k, high: c.high * k, low: c.low * k, close: c.close * k }));

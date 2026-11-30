@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { BRIEF_INTERVAL_HOURS, buildPrompt, buildVerifyPrompt, factsText, googleNewsRssUrl, parseAiNews, parseGoogleNewsRss, parseVerdict, type AiNews, type Brief } from '../../src/lib/brief';
 import { buildExplainer, explainerToParagraph } from '../../src/lib/teach';
 import { explain, priceFacts } from '../../src/lib/explain';
-import { fetchPaxgHistory, fetchSpot } from '../../src/lib/feed';
+import { fetchFuturesHistory, fetchSpot } from '../../src/lib/feed';
 import { usdOzToAedPerG } from '../../src/lib/goldPricing';
 import { fetchDollarMove, mergeHeadlines, NEWS_QUERIES, type Headline } from '../../src/lib/news';
 
@@ -55,7 +55,7 @@ async function main() {
   const now = new Date();
   const [spot, history, news, dollar] = await Promise.all([
     fetchSpot().catch(() => null),
-    fetchPaxgHistory().catch(() => null),
+    fetchFuturesHistory().catch(() => null),
     fetchHeadlines(now.getTime()).catch(() => null),
     fetchDollarMove().catch(() => null),
   ]);
