@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {
   alignFactor,
   dayChangePct,
-  fetchPaxgCandles,
   isSaneUsd,
   normalizeCandles,
   pageWindows,
@@ -80,83 +79,6 @@ test('pageWindows: three contiguous 300-day windows, newest first', () => {
   for (const p of w) assert.equal((Date.parse(p.end) - Date.parse(p.start)) / 86_400_000, 300);
   assert.equal(w[1].end, w[0].start);
   assert.equal(w[2].end, w[1].start);
-});
-
-/* ----------------------------------------------------------------------- fetching */
-
-function rowsFor(startDay: string, n: number, base = 3000): number[][] {
-  const t0 = ts(startDay);
-  // Coinbase returns newest first.
-  return Array.from({ length: n }, (_, i) => {
-    const p = base + i;
-    return [t0 + i * 86400, p - 5, p + 5, p - 1, p + 1, 10 + i];
-  }).reverse();
-}
-
-function fakeFetch(handler: (url: URL, i: number) => unknown | Promise<unknown>, calls: string[] = []): typeof fetch {
-  let i = 0;
-  return (async (input: RequestInfo | URL) => {
-    const url = new URL(String(input));
-    calls.push(url.toString());
-    const body = await handler(url, i++);
-    if (body instanceof Error) throw body;
-    if (typeof body === 'number') return new Response('err', { status: body });
-    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
-  }) as typeof fetch;
-}
-
-const pageIndex = (url: URL, now: number) => Math.round((now - Date.parse(url.searchParams.get('end')!)) / (300 * 86_400_000));
-
-test('fetchPaxgCandles: fetches 3 pages with correct params, merges, sorts, dedupes', async () => {
-  const now = Date.parse('2026-11-20T09:00:00Z');
-  const calls: string[] = [];
-  const f = fakeFetch((url) => {
-    assert.equal(url.host, 'api.exchange.coinbase.com');
-    assert.equal(url.pathname, '/products/PAXG-USD/candles');
-    assert.equal(url.searchParams.get('granularity'), '86400');
-    const p = pageIndex(url, now);
-    const startDay = url.searchParams.get('start')!.slice(0, 10);
-    return rowsFor(startDay, 301, 3000 + 1000 * (2 - p)); // 301 rows -> 1 overlapping day per boundary
-  }, calls);
-  const out = await fetchPaxgCandles({ now, fetchImpl: f });
-  assert.equal(calls.length, 3);
-  for (let i = 1; i < out.length; i++) assert.ok(out[i - 1].time < out[i].time);
-  assert.equal(new Set(out.map((x) => x.time)).size, out.length);
-  assert.equal(out.length, 901);
-  assert.equal(out[out.length - 1].time, '2026-11-20');
-  // On the overlap day the newer page wins.
-  const boundary = pageWindows(now)[0].start.slice(0, 10);
-  const b = out.find((x) => x.time === boundary)!;
-  assert.equal(b.close, 5001); // page 0 (base 5000) beats page 1 (which would give 4301)
-});
-
-test('fetchPaxgCandles: older page failure keeps the contiguous newest data', async () => {
-  const now = Date.parse('2026-11-20T09:00:00Z');
-  const f = fakeFetch((url) => {
-    const p = pageIndex(url, now);
-    if (p === 1) return 500;
-    return rowsFor(url.searchParams.get('start')!.slice(0, 10), 300);
-  });
-  const out = await fetchPaxgCandles({ now, fetchImpl: f });
-  assert.equal(out.length, 300); // page 2 dropped too: no hole in the middle
-  assert.equal(out[out.length - 1].time, '2026-11-19');
-});
-
-test('fetchPaxgCandles: newest page failure or too little data throws', async () => {
-  const now = Date.parse('2026-11-20T09:00:00Z');
-  await assert.rejects(fetchPaxgCandles({ now, fetchImpl: fakeFetch((url) => (pageIndex(url, now) === 0 ? 503 : rowsFor('2025-01-01', 300))) }));
-  await assert.rejects(fetchPaxgCandles({ now, fetchImpl: fakeFetch(() => ({ message: 'rate limited' })) }));
-  await assert.rejects(fetchPaxgCandles({ now, fetchImpl: fakeFetch((url) => (pageIndex(url, now) === 0 ? rowsFor('2026-11-10', 5) : 500)) }), /not enough/);
-});
-
-test('fetchPaxgCandles: aborts a hung request after the timeout', async () => {
-  const hung = ((_: RequestInfo | URL, init?: RequestInit) =>
-    new Promise<Response>((_, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
-    })) as typeof fetch;
-  const t0 = Date.now();
-  await assert.rejects(fetchPaxgCandles({ fetchImpl: hung, timeoutMs: 30 }));
-  assert.ok(Date.now() - t0 < 2000);
 });
 
 /* --------------------------------------------------------------------- pure helpers */

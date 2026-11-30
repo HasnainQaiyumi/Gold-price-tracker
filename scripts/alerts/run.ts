@@ -14,7 +14,7 @@ import { Resvg } from '@resvg/resvg-js';
 import nodemailer from 'nodemailer';
 import { chartSvg, newUpdateMessageId, renderEmailHtml, renderEmailText, renderSubject, renderWhatsApp, THREAD_ROOT, THREAD_SUBJECT, type AlertContext } from '../../src/lib/alertMessages';
 import { trashOlderUpdates } from './mailbox';
-import { fetchPaxgHistory, fetchSpot } from '../../src/lib/feed';
+import { fetchFuturesHistory, fetchSpot } from '../../src/lib/feed';
 import { smaSeries } from '../../src/lib/goldAnalytics';
 import { usdOzToAedPerG } from '../../src/lib/goldPricing';
 import { marketStatus } from '../../src/lib/market';
@@ -115,7 +115,7 @@ async function main() {
   if (!emailReady() && !whatsappReady()) console.log('::warning title=Alert settings::no channel is set up (add the GMAIL_USER and GMAIL_APP_PASSWORD secrets).');
 
   const spot = await fetchSpot();
-  const history = await fetchPaxgHistory().catch(() => null);
+  const history = await fetchFuturesHistory().catch(() => null);
   const price24 = usdOzToAedPerG(spot.usd);
   const nowMs = Date.now();
   const today = new Date(nowMs).toISOString().slice(0, 10);
@@ -124,7 +124,7 @@ async function main() {
   const prev = stored ? sanitizeState(stored) : freshState(cfg, price24);
   if (!stored && !test) console.log('alert memory missing: starting fresh (targets already crossed will not be re-sent)');
 
-  // Align PAXG history with spot, drop today's partial candle, append the live price.
+  // Align the futures history with spot, drop today's partial candle, append the live price.
   let closes: number[] = [];
   let series: DailyBar[] = [];
   if (history?.length) {
