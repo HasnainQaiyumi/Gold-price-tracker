@@ -236,6 +236,16 @@ test('headline one-liner for up / down / flat / missing', () => {
   assert.equal(headlineLine(null).mood, 'unknown');
 });
 
+test('a big move today against the week leads the headline and sets the mood (11 Dec 2026: down 2.16% today, up 3.5% on the week)', () => {
+  const h = headlineLine(facts({ weekPct: 3.5, todayPct: -2.16 }));
+  assert.equal(h.text, 'Gold is down 2.2% today, though still up 3.5% over the past week.');
+  assert.equal(h.mood, 'down');
+  assert.equal(headlineLine(facts({ weekPct: 0.1, todayPct: 1.4 })).text, 'Gold is up 1.4% today, though about flat over the past week.');
+  // Small days, or days that agree with the week, keep the week's story.
+  assert.equal(headlineLine(facts({ weekPct: 3.5, todayPct: -0.4 })).mood, 'up');
+  assert.equal(headlineLine(facts({ weekPct: 3.5, todayPct: 1.8 })).text, 'Gold is up 3.5% over the past week.');
+});
+
 test('"What happened" uses only the numbers given', () => {
   const ex = explain({ facts: facts({}), headlines: [], nowMs: NOW, fmtPrice: (u) => `AED ${u.toFixed(0)}` });
   assert.deepEqual(ex.happened, [
