@@ -590,6 +590,7 @@ export interface ExplainInput {
 const FLAT_WEEK = 0.3;
 const FLAT_DAY = 0.1;
 const FLAT_RECENT = 0.3;
+const BIG_DAY = 1; // % move in a day that outranks the week's direction
 
 export const pct1 = (x: number) => `${Math.abs(x).toFixed(1)}%`;
 const upDown = (x: number) => (x >= 0 ? 'up' : 'down');
@@ -602,6 +603,13 @@ export function fmtDay(ymd: string): string {
 
 export function headlineLine(f: PriceFacts | null): { text: string; mood: Mood } {
   if (!f) return { text: 'Waiting for gold price history.', mood: 'unknown' };
+  // A big move today that goes against the week (or a flat week) is today's story: the drivers are judged against it,
+  // so a day gold fell 2% is never explained as "gold went up anyway" because the week was up.
+  if (f.todayPct !== null && Math.abs(f.todayPct) >= BIG_DAY && f.weekPct !== null
+      && (Math.abs(f.weekPct) < FLAT_WEEK || Math.sign(f.todayPct) !== Math.sign(f.weekPct))) {
+    const week = Math.abs(f.weekPct) < FLAT_WEEK ? 'about flat over the past week' : `still ${upDown(f.weekPct)} ${pct1(f.weekPct)} over the past week`;
+    return { text: `Gold is ${upDown(f.todayPct)} ${pct1(f.todayPct)} today, though ${week}.`, mood: f.todayPct > 0 ? 'up' : 'down' };
+  }
   if (f.weekPct !== null) {
     if (Math.abs(f.weekPct) < FLAT_WEEK) return { text: 'Gold is about flat over the past week.', mood: 'flat' };
     return { text: `Gold is ${upDown(f.weekPct)} ${pct1(f.weekPct)} over the past week.`, mood: f.weekPct > 0 ? 'up' : 'down' };
