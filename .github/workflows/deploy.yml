@@ -43,7 +43,7 @@ jobs:
           curl -fsS "${{ steps.pages.outputs.base_url }}/data/market.json" -o public/data/market.json || true
           curl -fsS "${{ steps.pages.outputs.base_url }}/data/diary.json" -o public/data/diary.json || true
       - name: Restore the prediction diary backup
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .diary-state
           key: gold-diary-${{ github.run_id }}-${{ github.run_attempt }}
@@ -54,7 +54,7 @@ jobs:
       - name: Save the prediction diary backup
         if: always()
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .diary-state
           key: gold-diary-${{ github.run_id }}-${{ github.run_attempt }}

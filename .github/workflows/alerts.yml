@@ -44,7 +44,7 @@ jobs:
           cache: "npm"
       - run: npm ci
       - name: Restore alert memory
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .alert-state
           key: gold-alert-state-${{ github.run_id }}-${{ github.run_attempt }}
@@ -68,7 +68,7 @@ jobs:
           ALERT_NAME: ${{ secrets.ALERT_NAME || vars.ALERT_NAME }}
       - name: Save alert memory
         if: always()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .alert-state
           key: gold-alert-state-${{ github.run_id }}-${{ github.run_attempt }}
